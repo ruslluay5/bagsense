@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BagSense</title>
+<meta name="claude:search" content="BagSense is a companion app for a smart suitcase tracker, in the style of a find-my-device app. It shows the bag's location on a map, when it was last seen, GPS satellites, anti-theft lock state and a timeline of impacts and drops, with buttons to play a sound, stop it, lock the bag and refresh, over the internet or Bluetooth.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#000,#fff);
+  --sub:light-dark(#6c6c70,#98989f);--sep:light-dark(#d1d1d6,#38383a);--fill:light-dark(#e9e9ee,#2c2c2e);
+  --blue:light-dark(#007aff,#0a84ff);--red:light-dark(#ff3b30,#ff453a);--green:light-dark(#34c759,#30d158);--orange:light-dark(#ff9500,#ff9f0a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100%}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) 420px;height:100%}.side{overflow-y:auto}}
+
+/* map */
+.mapwrap{position:relative;background:var(--fill);height:42vh;min-height:260px}
+@media(min-width:900px){.mapwrap{height:100%}}
+#map{position:absolute;inset:0}
+.nofix{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--sub)}
+.nofix b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.satbar{display:flex;gap:4px;justify-content:center;margin-top:12px}
+.satbar i{width:22px;height:6px;border-radius:3px;background:var(--sep)}
+.satbar i.on{background:var(--green)}
+.maplink{position:absolute;right:12px;bottom:12px;z-index:500;background:var(--card);color:var(--blue);text-decoration:none;font-size:15px;font-weight:600;padding:9px 14px;border-radius:10px;box-shadow:0 1px 4px #0003}
+
+/* side sheet */
+.side{padding:0 16px 32px}
+@media(max-width:899px){.side{margin-top:-14px;position:relative;background:var(--bg);border-radius:14px 14px 0 0;padding-top:8px}}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--sep);margin:0 auto 10px}
+@media(min-width:900px){.grab{display:none}.side{padding-top:20px}}
+
+.dev{display:flex;align-items:center;gap:12px;padding:6px 2px 14px}
+.dev img{width:48px;height:48px;border-radius:12px}
+.dev h1{font-size:22px;margin:0;font-weight:700}
+.dev p{margin:1px 0 0;color:var(--sub);font-size:14px}
+
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.act{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--ink);padding:4px 0}
+.act span{width:56px;height:56px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--blue)}
+.act svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.act.on span{background:var(--blue);color:#fff}
+.act.lockon span{background:var(--red);color:#fff}
+.act:disabled{opacity:.5}
+
+h2{font-size:13px;font-weight:400;color:var(--sub);text-transform:none;margin:22px 4px 6px}
+.group{background:var(--card);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;min-height:48px}
+.row+.row{border-top:.5px solid var(--sep)}
+.row .k{color:var(--ink);white-space:nowrap}
+.row .v{color:var(--sub);text-align:right}
+.row .v.ok{color:var(--green)}.row .v.bad{color:var(--red)}
+.row button.link,.row a.link{color:var(--blue);font-weight:500;text-decoration:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sep);margin-right:6px;vertical-align:1px}
+.dot.on{background:var(--green)}.dot.off{background:var(--red)}
+
+.ev{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 14px}
+.ev+.ev{border-top:.5px solid var(--sep)}
+.ev .ic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--fill);color:var(--sub)}
+.ev .ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ev.p5 .ic{background:var(--red);color:#fff}
+.ev.p4 .ic{background:var(--orange);color:#fff}
+.ev b{display:block;font-weight:600;font-size:15px}
+.ev p{margin:2px 0 0;color:var(--sub);font-size:14px;white-space:pre-line}
+.ev a{color:var(--blue);font-size:14px;text-decoration:none;display:inline-block;margin-top:4px}
+.ev time{color:var(--sub);font-size:13px;white-space:nowrap}
+.ev.cmd{grid-template-columns:minmax(0,1fr) auto;padding:8px 14px}
+.ev.cmd b{font-weight:400;color:var(--sub);font-size:14px}
+.tag{font-size:11px;color:var(--sub);border:1px solid var(--sep);border-radius:4px;padding:0 4px;margin-left:6px;font-weight:400;vertical-align:1px}
+.empty{padding:22px 14px;color:var(--sub);text-align:center;font-size:14px}
+.seg{display:inline-flex;background:var(--fill);border-radius:8px;padding:2px;margin:0 0 8px}
+.seg button{padding:5px 12px;border-radius:6px;font-size:13px;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px #0002;font-weight:600}
+.hdr{display:flex;justify-content:space-between;align-items:end;margin:22px 4px 6px}
+.hdr h2{margin:0}
+input.code{width:100%;font:15px ui-monospace,Menlo,Consolas,monospace;border:0;background:transparent;color:var(--ink);text-align:right;padding:4px 0;min-height:36px}
+.note{color:var(--sub);font-size:13px;margin:8px 4px 0}
+
+.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:420px;margin:0 auto;background:light-dark(#1c1c1e,#3a3a3c);color:#fff;border-radius:12px;padding:12px 16px;text-align:center;font-size:15px;opacity:0;transform:translateY(12px);transition:.2s;pointer-events:none;z-index:1000}
+.toast.show{opacity:1;transform:none}
+.banner{background:var(--red);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-weight:600;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.banner button{background:#fff3;color:#fff;border-radius:8px;padding:6px 12px;font-weight:600;min-height:36px}
+.leaflet-container{font:inherit;background:var(--fill)}
+/* switches, details, overlay */
+.sw{position:relative;width:51px;height:31px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:16px;background:var(--fill);transition:.2s;pointer-events:none}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0003;transition:.2s}
+.sw input:checked+i{background:var(--green)}
+.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:focus-visible+i{outline:2px solid var(--blue);outline-offset:2px}
+details{border-top:.5px solid var(--sep)}
+details:first-child{border-top:0}
+summary{list-style:none;padding:12px 14px;min-height:48px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"›";color:var(--sub);font-size:20px;transition:.2s}
+details[open] summary::after{transform:rotate(90deg)}
+details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
+.row input.name{border:0;background:transparent;color:var(--sub);font:inherit;text-align:right;min-height:36px;width:60%}
+.danger{color:var(--red)!important}
+.offline{background:var(--orange);color:#fff;text-align:center;font-size:14px;padding:6px 12px;position:sticky;top:0;z-index:900}
+.ov{position:fixed;inset:0;background:var(--bg);z-index:2000;display:grid;place-items:center;padding:24px;overflow-y:auto}
+.ov .in{max-width:380px;width:100%;text-align:center}
+.ov img{width:88px;height:88px;border-radius:20px;margin-bottom:16px}
+.ov h1{font-size:28px;margin:0 0 8px}
+.ov p{color:var(--sub);margin:0 0 20px}
+.ov ul{text-align:left;padding:0;margin:0 0 24px;list-style:none}
+.ov li{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+.ov li b{display:block}
+.ov li span{color:var(--sub);font-size:14px}
+.ov li svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:2px}
+.ov input{width:100%;font:16px ui-monospace,Menlo,Consolas,monospace;padding:12px;border-radius:10px;border:1px solid var(--sep);background:var(--card);color:var(--ink);margin-bottom:12px;text-align:center}
+.primary{width:100%;background:var(--blue);color:#fff!important;border-radius:12px;padding:14px;font-weight:600;font-size:17px;min-height:50px}
+.secondary{width:100%;color:var(--blue);padding:12px;margin-top:6px;min-height:44px}
+.ver{color:var(--sub);font-size:13px;text-align:center;margin-top:24px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="offline" id="offBar" hidden>You're offline. Bluetooth still works near the bag.</div>
+
+<div class="ov" id="onb" hidden>
+  <div class="in">
+    <img src="icon-192.png" alt="">
+    <h1>Welcome to BagSense</h1>
+    <p>Keep an eye on your bag wherever it goes.</p>
+    <ul>
+      <li><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><div><b>See where it is</b><span>GPS location on a map, even from far away.</span></div></li>
+      <li><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><div><b>Know when it's handled roughly</b><span>Instant alerts for impacts and drops.</span></div></li>
+      <li><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><div><b>Lock it against theft</b><span>Get warned the moment someone moves it.</span></div></li>
+    </ul>
+    <input id="onbCode" spellcheck="false" autocomplete="off" placeholder="Device code" aria-label="Device code">
+    <button class="primary" id="onbGo" type="button">Continue</button>
+    <button class="secondary" id="onbBle" type="button">Use Bluetooth only</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="mapwrap">
+    <div id="map" hidden></div>
+    <div class="nofix" id="nofix">
+      <div><b id="nfT">No location yet</b><span id="nfS">Waiting for GPS. Take the bag outside, away from buildings.</span>
+        <div class="satbar" id="satbar" aria-label="GPS satellites"></div></div>
+    </div>
+    <a class="maplink" id="mapLink" href="#" target="_blank" rel="noopener" hidden>Open in Maps</a>
+  </div>
+
+  <div class="side">
+    <div class="grab"></div>
+    <div class="banner" id="alarmBar" hidden><span id="alarmT">Movement detected</span><button id="alarmX" type="button">Dismiss</button></div>
+
+    <div class="dev">
+      <img src="icon-192.png" alt="">
+      <div style="flex:1"><h1 id="bagName">My Bag</h1><p id="seen">Not seen yet</p></div>
+      <button class="act" id="bShare" type="button" aria-label="Share location" style="flex:none"><span style="width:40px;height:40px"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></span></button>
+    </div>
+
+    <div class="acts">
+      <button class="act" id="bFind" type="button"><span><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>Play Sound</button>
+      <button class="act" id="bStop" type="button"><span><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg></span>Stop Sound</button>
+      <button class="act" id="bLock" type="button"><span><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><em id="lockL" style="font-style:normal">Lock</em></button>
+      <button class="act" id="bStatus" type="button"><span><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></span>Refresh</button>
+    </div>
+
+    <h2>Status</h2>
+    <div class="group">
+      <div class="row"><span class="k">Internet</span><span class="v" id="vNet"><i class="dot"></i>Connecting…</span></div>
+      <div class="row"><span class="k">Bluetooth</span><span class="v"><button class="link" id="bBle" type="button">Connect</button></span></div>
+      <div class="row"><span class="k">GPS</span><span class="v" id="vGps">—</span></div>
+      <div class="row"><span class="k">Anti-theft</span><span class="v" id="vArm">—</span></div>
+      <div class="row"><span class="k">Alerts today</span><span class="v" id="vToday">0</span></div>
+    </div>
+
+    <div class="hdr"><h2>Activity</h2>
+      <div class="seg"><button id="fAll" type="button" aria-pressed="true">All</button><button id="fHot" type="button" aria-pressed="false">Alerts</button></div>
+    </div>
+    <div class="group" id="list"><div class="empty">No activity yet.</div></div>
+    <p style="margin:8px 4px 0"><button class="link" id="bLog" type="button" style="color:var(--blue);font-size:14px">Ask the bag for its event log</button></p>
+
+    <h2>Alerts</h2>
+    <div class="group">
+      <div class="row"><span class="k">Notifications</span><label class="sw"><input type="checkbox" id="pNotify"><i></i></label></div>
+      <div class="row"><span class="k">Alert sound</span><label class="sw"><input type="checkbox" id="pSound"><i></i></label></div>
+      <div class="row"><span class="k">Vibrate</span><label class="sw"><input type="checkbox" id="pVibe"><i></i></label></div>
+      <div class="row"><span class="k">Only serious alerts</span><label class="sw"><input type="checkbox" id="pSerious"><i></i></label></div>
+    </div>
+    <p class="note">Serious alerts are drops, hard impacts and movement while locked.</p>
+
+    <h2>Settings</h2>
+    <div class="group">
+      <div class="row"><label class="k" for="nameIn">Bag name</label><input class="name" id="nameIn" maxlength="24" autocomplete="off"></div>
+      <div class="row"><span class="k">Device code</span><input class="code" id="topic" spellcheck="false" autocomplete="off" placeholder="Enter code" aria-label="Device code"></div>
+      <div class="row"><span class="k">Install app</span><button class="link" id="bInstall" type="button" style="color:var(--blue)">Add to Home Screen</button></div>
+      <div class="row"><span class="k">Activity on this phone</span><button class="link danger" id="bClear" type="button">Clear</button></div>
+    </div>
+    <p class="note">The device code links this app to your bag over the internet. Keep it private: anyone who has it can see and control the bag. It is stored on this phone only.</p>
+
+    <h2>Help</h2>
+    <div class="group">
+      <details><summary>How do I find my bag?</summary><p>Tap Play Sound. The bag beeps for 15 seconds so you can hear it. Tap Stop Sound, or press the small BOOT button on the device, to silence it.</p></details>
+      <details><summary>Why is there no location?</summary><p>GPS needs open sky. Indoors the signal is blocked. Put the bag near a window or outside for 5 to 15 minutes; the first fix takes longest. The satellite count under Status shows progress: 4 or more are needed.</p></details>
+      <details><summary>What does Lock do?</summary><p>While locked, any movement of the bag sends an alert straight away. Use it when you leave the bag somewhere, like a hotel room or a waiting area. Tap Unlock when you pick it up.</p></details>
+      <details><summary>Does it work without internet?</summary><p>Yes, nearby. Tap Connect next to Bluetooth when you're within about 10 to 30 metres of the bag: all buttons and alerts work with no internet. Away from the bag, both the bag and the phone need internet. If the bag loses its connection, it stores alerts and sends them when it's back online.</p></details>
+      <details><summary>What do the alert levels mean?</summary><p>Light impact: under 4 g, a normal bump. Medium: 4 to 8 g, thrown or knocked hard. Hard: 8 g and above, likely damage to fragile items. A drop is a fall followed by an impact.</p></details>
+      <details><summary>Notifications don't arrive</summary><p>Turn on Notifications above and allow them when your phone asks. Keep the app open or installed on your home screen. For alerts while the phone is locked, also install the ntfy app and subscribe to your device code.</p></details>
+    </div>
+
+    <h2>About</h2>
+    <div class="group">
+      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.0</span></div>
+      <div class="row"><span class="k">Device</span><span class="v">ESP32 · MPU6050 · NEO-7M GPS</span></div>
+      <div class="row"><span class="k">Privacy</span><span class="v">No account, no tracking</span></div>
+    </div>
+    <p class="note">BagSense keeps no data on any server of its own. Alerts pass through the ntfy.sh relay and are deleted there after 12 hours. Settings and activity stay on this phone.</p>
+    <p class="ver">BagSense · Graduation project</p>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const SERVERS = ["https://ntfy.sh", "http://ntfy.sh"];
+// The device code (ntfy topic) is not stored in this public file. The owner enters it once
+// and it stays on that phone only. It can also arrive in the link: index.html#t=CODE
+const SVC = "b5a50001-7a1e-4b6e-9f2c-5e3b2a1c0d01", CMD = "b5a50002-7a1e-4b6e-9f2c-5e3b2a1c0d01",
+      MSG = "b5a50003-7a1e-4b6e-9f2c-5e3b2a1c0d01", STATE = "b5a50004-7a1e-4b6e-9f2c-5e3b2a1c0d01";
+const $ = (id) => document.getElementById(id);
+const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+try { const h = /[#&]t=([\w-]{6,64})/.exec(location.hash); if (h) { store.set("bagsense.topic", h[1]); history.replaceState(null, "", location.pathname); } } catch (e) {}
+let topic = store.get("bagsense.topic", "");
+
+const S = { net: false, ble: false, armed: null, sats: null, fix: false, lat: null, lng: null, locAt: 0, last: 0, via: "", hot: false };
+const items = [], seenIds = new Set(), recent = new Map();
+let firstLoad = true, lastId = "";
+
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 2400); }
+function ago(ms) { const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 45) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago"; }
+function clock(ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+
+/* ---------- wording ---------- */
+const SEV = { LIGHT: "light", MEDIUM: "medium", SEVERE: "hard" };
+function title(t) {
+  let m;
+  if ((m = /IMPACT - (\w+) \(([\d.]+) g\)/.exec(t))) return "Impact, " + (SEV[m[1]] || "") + " (" + m[2] + " g)";
+  if ((m = /DROP - (\w+) \(([\d.]+) g\)/.exec(t))) return "Bag was dropped (" + m[2] + " g)";
+  const map = [[/MOVEMENT while armed/, "Bag is being moved"], [/LID OPENED/, "Bag was opened"], [/BagSense online/, "Bag came online"],
+    [/BagSense status/, "Status update"], [/FIND/, "Playing sound"], [/buzzer off/, "Sound stopped"], [/Anti-theft ARMED/, "Locked"],
+    [/Anti-theft off/, "Unlocked"], [/last events/, "Event log"], [/LOW BATTERY/, "Battery low"], [/commands/, "Commands"]];
+  for (const [re, s] of map) if (re.test(t)) return s;
+  return t.replace(/^BagSense:?\s*/, "") || "BagSense";
+}
+function body(msg, t) {
+  if (/commands|online/.test(t)) return "";
+  return msg.split("\n").map((l) => l.trim()).filter((l) => l && !/^(Time \(UTC\)|GPS time|Send one of|\/\w+ -|Events so far|Motion sensor: OK|Battery: not measured)/.test(l))
+    .map((l) => l.replace(/https:\/\/maps\.google\.com\/\?q=[-\d.,]+\s*/g, "")
+      .replace(/^Location: no GPS fix yet \(indoors\?\)$/, "No GPS fix")
+      .replace(/^Location: \(live, (\d+) sats\)$/, "Live location ($1 satellites)")
+      .replace(/^Last known location \((\d+) min ago\):\s*$/, "Last known location, $1 min old")
+      .replace(/^Wi-Fi: (.*) \((-?\d+) dBm\)$/, "Wi-Fi: $1")
+      .replace(/\(Delayed (\d+) min (\d+) s.*\)/, "Delivered late ($1 min $2 s): stored while offline")
+      .replace(/^- (Impact|Drop) (\w+) ([\d.]+) g, (\d+) s ago$/, (a, k, s, g, n) => k + " " + (SEV[s] || "") + ", " + g + " g, " + n + " s ago")
+      .replace(/^- Movement \(armed\), (\d+) s ago$/, "Movement while locked, $1 s ago"))
+    .filter(Boolean).join("\n");
+}
+const IC = {
+  hit: '<svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  drop: '<svg viewBox="0 0 24 24"><path d="M12 3v13M6 10l6 6 6-6M4 21h16"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  sound: '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>'
+};
+function icon(t) { if (/IMPACT/.test(t)) return IC.hit; if (/DROP/.test(t)) return IC.drop; if (/MOVEMENT|Anti-theft|LID/.test(t)) return IC.lock;
+  if (/status|online/.test(t)) return IC.pin; if (/FIND|buzzer/.test(t)) return IC.sound; return IC.info; }
+
+/* ---------- activity ---------- */
+function linkOf(m) { if (m.click) return m.click; const x = /https:\/\/maps\.google\.com\/\?q=[-\d.]+,[-\d.]+/.exec(m.message || ""); return x ? x[0] : ""; }
+function add(m, via) {
+  if (m.event && m.event !== "message") return;
+  if (m.id) { if (seenIds.has(m.id)) return; seenIds.add(m.id); lastId = m.id; }
+  const text = (m.message || "").trim(), isCmd = text.startsWith("/"), time = m.time ? m.time * 1000 : Date.now();
+  if (!isCmd) { const key = (m.title || "") + "|" + text.split("\n")[0]; const p = recent.get(key);
+    if (p && Math.abs(p - time) < 120000) return; recent.set(key, time); }
+  const it = { t: m.title || "", text, prio: m.priority || 3, link: linkOf(m), time, isCmd, via };
+  items.push(it); items.sort((a, b) => b.time - a.time); if (items.length > 100) items.length = 100;
+  if (!isCmd) { S.last = Math.max(S.last, time); if (time >= S.last) S.via = via; learn(it); }
+  render(); saveItems();
+  if (!firstLoad && !isCmd && it.prio >= 4 && Date.now() - time < 120000) alarm(it);
+}
+const CMDS = { "/find": "Play Sound", "/stop": "Stop Sound", "/arm": "Lock", "/disarm": "Unlock", "/status": "Refresh", "/log": "Event log" };
+function render() {
+  const day = new Date().toDateString();
+  $("vToday").textContent = items.filter((i) => !i.isCmd && /IMPACT|DROP|MOVEMENT|LID/.test(i.t) && new Date(i.time).toDateString() === day).length;
+  const list = items.filter((i) => !S.hot || (!i.isCmd && i.prio >= 4)).slice(0, 60);
+  const L = $("list"); L.innerHTML = "";
+  if (!list.length) { L.innerHTML = '<div class="empty">' + (S.hot ? "No alerts." : "No activity yet.") + "</div>"; return; }
+  for (const i of list) {
+    const el = document.createElement("div");
+    el.className = "ev " + (i.isCmd ? "cmd" : "p" + i.prio);
+    if (!i.isCmd) { const ic = document.createElement("div"); ic.className = "ic"; ic.innerHTML = icon(i.t); el.appendChild(ic); }
+    const mid = document.createElement("div"), b = document.createElement("b");
+    b.textContent = i.isCmd ? "You: " + (CMDS[i.text] || i.text) : title(i.t);
+    if (i.via === "ble") { const g = document.createElement("span"); g.className = "tag"; g.textContent = "Bluetooth"; b.appendChild(g); }
+    mid.appendChild(b);
+    if (!i.isCmd) {
+      const txt = body(i.text, i.t);
+      if (txt) { const p = document.createElement("p"); p.textContent = txt; mid.appendChild(p); }
+      if (i.link) { const a = document.createElement("a"); a.href = i.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Show on map"; mid.appendChild(a); }
+    }
+    const tm = document.createElement("time"); tm.textContent = new Date(i.time).toDateString() === day ? clock(i.time) : new Date(i.time).toLocaleDateString([], { month: "short", day: "numeric" });
+    el.appendChild(mid); el.appendChild(tm); L.appendChild(el);
+  }
+}
+let armAt = 0, satAt = 0, ringT = 0;
+function learn(i) {
+  if (/Anti-theft ARMED/.test(i.t) || /Anti-theft: ARMED/.test(i.text)) setArm(true, i.time);
+  if (/Anti-theft off/.test(i.t) || /Anti-theft: off/.test(i.text)) setArm(false, i.time);
+  const s = /\(live, (\d+) sats\)/.exec(i.text); if (s) setSats(+s[1], i.time);
+  if (/no GPS fix/.test(i.text) && i.time >= satAt) { S.fix = false; gpsRow(); }
+  const x = /q=([-\d.]+),([-\d.]+)/.exec(i.link || "");
+  if (x && i.time >= S.locAt) { S.lat = +x[1]; S.lng = +x[2]; S.locAt = i.time; S.fix = /live/.test(i.text); place(); }
+  if (/FIND/.test(i.t) && Date.now() - i.time < 15000) ring(true);
+  if (/buzzer off/.test(i.t)) ring(false);
+  seen();
+}
+function setArm(on, at) { if (at && at < armAt) return; armAt = at || Date.now(); S.armed = on;
+  $("vArm").textContent = on ? "Locked" : "Off"; $("vArm").className = "v" + (on ? " bad" : "");
+  $("bLock").classList.toggle("lockon", on); $("lockL").textContent = on ? "Unlock" : "Lock"; }
+function setSats(n, at) { if (at && at < satAt) return; satAt = at || Date.now(); S.sats = n; gpsRow(); }
+function gpsRow() {
+  const n = S.sats;
+  $("vGps").textContent = S.fix ? "Fixed" + (n != null ? " · " + n + " satellites" : "") : n != null ? "Searching · " + n + " satellites" : "Searching";
+  $("vGps").className = "v" + (S.fix ? " ok" : "");
+  $("satbar").innerHTML = Array.from({ length: 8 }, (_, k) => '<i class="' + (n != null && k < n ? "on" : "") + '"></i>').join("");
+  if (S.lat == null) {
+    $("nfT").textContent = n >= 4 ? "Satellites found, locating…" : "No location yet";
+    $("nfS").textContent = n != null ? n + " of 4 satellites needed. Take the bag outside, away from buildings." : "Waiting for GPS. Take the bag outside, away from buildings.";
+  }
+}
+function seen() { $("seen").textContent = S.last ? "Last seen " + ago(S.last) + (S.via === "ble" ? " · nearby" : "") : "Not seen yet"; }
+setInterval(seen, 15000);
+function ring(on) { $("bFind").classList.toggle("on", on); clearTimeout(ringT); if (on) ringT = setTimeout(() => ring(false), 15000); }
+
+function serious(i) { return i.prio >= 5 || /DROP|MOVEMENT|LID|SEVERE/.test(i.t); }
+function alarm(i) {
+  if (P.serious && !serious(i)) return;
+  $("alarmT").textContent = title(i.t); $("alarmBar").hidden = false;
+  if (P.vibe && navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 600]);
+  if (P.notify) notify(i);
+  if (!P.sound) return;
+  try { const c = new (window.AudioContext || window.webkitAudioContext)();
+    [0, .3, .6].forEach((t) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1100; o.connect(g); g.connect(c.destination);
+      g.gain.setValueAtTime(.2, c.currentTime + t); o.start(c.currentTime + t); o.stop(c.currentTime + t + .18); }); } catch (e) {}
+}
+function notify(i) {
+  try { if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const opts = { body: body(i.text, i.t).split("\n")[0] || P.name, icon: "icon-192.png", badge: "icon-192.png", tag: "bagsense-" + i.time, vibrate: P.vibe ? [300, 150, 300] : [] };
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((r) => r.showNotification(P.name + ": " + title(i.t), opts));
+    else new Notification(P.name + ": " + title(i.t), opts);
+  } catch (e) {}
+}
+
+/* ---------- preferences ---------- */
+const P = { notify: store.get("bs.notify", "1") === "1", sound: store.get("bs.sound", "1") === "1",
+            vibe: store.get("bs.vibe", "1") === "1", serious: store.get("bs.serious", "0") === "1", name: store.get("bs.name", "My Bag") };
+function prefs() {
+  for (const [id, k] of [["pNotify", "notify"], ["pSound", "sound"], ["pVibe", "vibe"], ["pSerious", "serious"]]) {
+    $(id).checked = P[k];
+    $(id).onchange = async () => {
+      P[k] = $(id).checked;
+      if (k === "notify" && P.notify && "Notification" in window && Notification.permission !== "granted") {
+        const r = await Notification.requestPermission().catch(() => "denied");
+        if (r !== "granted") { P.notify = false; $(id).checked = false; toast("Notifications are blocked. Allow them in your browser settings."); }
+      }
+      store.set("bs." + k, P[k] ? "1" : "0");
+    };
+  }
+  $("nameIn").value = P.name; $("bagName").textContent = P.name;
+  $("nameIn").onchange = () => { P.name = $("nameIn").value.trim() || "My Bag"; $("nameIn").value = P.name; $("bagName").textContent = P.name; store.set("bs.name", P.name); };
+}
+
+/* ---------- activity kept on this phone ---------- */
+function saveItems() { try { localStorage.setItem("bs.items", JSON.stringify(items.slice(0, 100))); } catch (e) {} }
+function loadItems() {
+  try { const a = JSON.parse(localStorage.getItem("bs.items") || "[]");
+    for (const i of a) { items.push(i); recent.set(i.t + "|" + i.text.split("\n")[0], i.time); if (!i.isCmd) { S.last = Math.max(S.last, i.time); learn(i); } }
+    items.sort((a, b) => b.time - a.time);
+  } catch (e) {}
+}
+$("alarmX").onclick = () => { $("alarmBar").hidden = true; };
+
+/* ---------- map ---------- */
+let map = null, mk = null;
+function place() {
+  $("mapLink").href = "https://maps.google.com/?q=" + S.lat + "," + S.lng; $("mapLink").hidden = false;
+  gpsRow();
+  if (!window.L) { $("nfT").textContent = S.fix ? "Location found" : "Last known location"; $("nfS").textContent = S.lat.toFixed(5) + ", " + S.lng.toFixed(5) + " · " + ago(S.locAt); return; }
+  $("nofix").hidden = true; $("map").hidden = false;
+  if (!map) {
+    map = L.map("map", { zoomControl: false }).setView([S.lat, S.lng], 17);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    mk = L.circleMarker([S.lat, S.lng], { radius: 10, color: "#fff", weight: 3, fillColor: "#007aff", fillOpacity: 1 }).addTo(map);
+  } else { mk.setLatLng([S.lat, S.lng]); map.panTo([S.lat, S.lng]); }
+  mk.bindTooltip(S.fix ? "My Bag · now" : "My Bag · " + ago(S.locAt));
+}
+gpsRow();
+
+/* ---------- internet (one live ntfy stream) ---------- */
+let gen = 0, ctrl = null, retryMs = 2000, retryT = 0, idleT = 0, srv = 0;
+function netRow(on, text) { $("vNet").innerHTML = '<i class="dot ' + (on ? "on" : "off") + '"></i>'; $("vNet").append(text); }
+async function stream(g) {
+  if (g !== gen) return;
+  ctrl = new AbortController(); let opened = false;
+  try {
+    const r = await fetch(SERVERS[srv] + "/" + encodeURIComponent(topic) + "/json?since=" + (lastId || "24h"), { signal: ctrl.signal, cache: "no-store" });
+    if (r.status === 429) { retryMs = 60000; throw new Error("429"); }
+    if (!r.ok || !r.body) throw new Error("HTTP " + r.status);
+    opened = true; retryMs = 2000; S.net = true; netRow(true, "Connected");
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    const idle = () => { clearTimeout(idleT); idleT = setTimeout(() => ctrl.abort(), 70000); }; idle();
+    for (;;) {
+      const { value, done } = await rd.read(); if (done || g !== gen) break; idle();
+      buf += dec.decode(value, { stream: true }); let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, nl); buf = buf.slice(nl + 1); if (!line.trim()) continue;
+        try { const m = JSON.parse(line); if (m.event === "open") { setTimeout(() => { firstLoad = false; }, 1500); continue; } add(m, "net"); } catch (e) {} }
+    }
+  } catch (e) { if (!opened && retryMs < 60000) srv = (srv + 1) % SERVERS.length; }
+  clearTimeout(idleT); if (g !== gen) return;
+  S.net = false; firstLoad = false; netRow(false, retryMs >= 60000 ? "Busy, retrying" : "Offline");
+  retryT = setTimeout(() => stream(g), retryMs); retryMs = Math.min(retryMs * 2, 60000);
+}
+function startNet() { gen++; if (ctrl) ctrl.abort(); clearTimeout(retryT); lastId = ""; retryMs = 2000;
+  if (!topic) { netRow(false, "Enter device code"); return; } netRow(false, "Connecting…"); stream(gen); }
+window.addEventListener("online", startNet);
+
+/* ---------- Bluetooth ---------- */
+let dev = null, cmdC = null, bbuf = "";
+async function bleConnect() {
+  if (S.ble) return;
+  if (!navigator.bluetooth) { toast("Bluetooth needs Chrome on Android or a computer"); return; }
+  try {
+    dev = dev || await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
+    dev.addEventListener("gattserverdisconnected", bleLost);
+    $("bBle").textContent = "Connecting…";
+    const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
+    cmdC = await svc.getCharacteristic(CMD);
+    const msg = await svc.getCharacteristic(MSG), st = await svc.getCharacteristic(STATE);
+    msg.addEventListener("characteristicvaluechanged", (e) => {
+      bbuf += new TextDecoder().decode(e.target.value); let nl;
+      while ((nl = bbuf.indexOf("\n")) >= 0) { const line = bbuf.slice(0, nl); bbuf = bbuf.slice(nl + 1);
+        try { add(Object.assign(JSON.parse(line), { time: Math.floor(Date.now() / 1000) }), "ble"); } catch (er) {} }
+    });
+    st.addEventListener("characteristicvaluechanged", (e) => state(new TextDecoder().decode(e.target.value)));
+    await msg.startNotifications(); await st.startNotifications();
+    try { state(new TextDecoder().decode(await st.readValue())); } catch (e) {}
+    S.ble = true; bleRow(); toast("Connected to your bag");
+  } catch (e) { S.ble = false; bleRow(); if (e && e.name !== "NotFoundError") toast("Couldn't connect. Move closer and try again."); }
+}
+function bleLost() { S.ble = false; cmdC = null; bleRow(); setTimeout(() => { if (dev && !S.ble) bleConnect(); }, 3000); }
+function bleRow() { $("bBle").textContent = S.ble ? "Connected" : "Connect"; $("bBle").style.color = S.ble ? "var(--green)" : ""; }
+function state(txt) {
+  let j; try { j = JSON.parse(txt); } catch (e) { return; } if (!("armed" in j)) return;
+  S.last = Date.now(); S.via = "ble"; seen();
+  setArm(!!j.armed); S.fix = !!j.fix; setSats(j.sats); ring(!!j.buzz);
+  if (j.ever && j.lat) { S.lat = j.lat; S.lng = j.lng; S.locAt = Date.now() - j.fixAgo * 1000; place(); }
+}
+
+/* ---------- commands: Bluetooth first, then internet ---------- */
+async function send(cmd, btn) {
+  try { if (P.notify && "Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
+  btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 1200);
+  if (cmd === "/find") ring(true); if (cmd === "/stop") ring(false);
+  if (S.ble && cmdC) { try { await cmdC.writeValue(new TextEncoder().encode(cmd)); toast("Sent over Bluetooth"); return; } catch (e) {} }
+  if (!topic) { toast("Enter the device code in Settings, or connect Bluetooth"); return; }
+  try {
+    const r = await fetch(SERVERS[srv] + "/" + encodeURIComponent(topic), { method: "POST", body: cmd });
+    if (!r.ok) throw new Error(r.status); toast("Sent");
+  } catch (e) { toast(S.net ? "Couldn't send. Try again in a moment." : "You're offline. Get close to the bag and connect Bluetooth."); }
+}
+$("bFind").onclick = () => send("/find", $("bFind"));
+$("bStop").onclick = () => send("/stop", $("bStop"));
+$("bStatus").onclick = () => send("/status", $("bStatus"));
+$("bLog").onclick = () => send("/log", $("bLog"));
+$("bLock").onclick = () => send(S.armed ? "/disarm" : "/arm", $("bLock"));
+$("bBle").onclick = bleConnect;
+$("fAll").onclick = () => { S.hot = false; $("fAll").setAttribute("aria-pressed", "true"); $("fHot").setAttribute("aria-pressed", "false"); render(); };
+$("fHot").onclick = () => { S.hot = true; $("fHot").setAttribute("aria-pressed", "true"); $("fAll").setAttribute("aria-pressed", "false"); render(); };
+$("topic").value = topic;
+$("topic").onchange = () => { topic = $("topic").value.trim(); store.set("bagsense.topic", topic);
+  items.length = 0; seenIds.clear(); recent.clear(); render(); startNet(); };
+
+let inst = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst = e; });
+$("bInstall").onclick = () => { if (inst) { inst.prompt(); inst = null; return; }
+  toast(matchMedia("(display-mode: standalone)").matches ? "Already installed" : "In Chrome: menu ⋮ → Add to Home screen"); };
+
+/* app updates: a new version installs in the background; the next open uses it */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    reg.addEventListener("updatefound", () => { const w = reg.installing; if (!w) return;
+      w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) toast("Update installed. It will be used next time you open the app."); }); });
+  }).catch(() => {});
+}
+
+/* offline banner */
+function onlineBar() { $("offBar").hidden = navigator.onLine !== false; }
+window.addEventListener("online", onlineBar); window.addEventListener("offline", onlineBar); onlineBar();
+
+/* share the bag's location */
+$("bShare").onclick = async () => {
+  const text = S.lat != null ? P.name + " (" + (S.fix ? "now" : ago(S.locAt)) + "): https://maps.google.com/?q=" + S.lat + "," + S.lng
+                             : P.name + ": no GPS location yet.";
+  try { if (navigator.share) { await navigator.share({ title: P.name, text }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(text); toast("Location copied"); } catch (e) { toast(text); }
+};
+
+/* clear activity */
+$("bClear").onclick = () => { if (!confirm("Clear the activity list on this phone? The bag is not affected.")) return;
+  items.length = 0; recent.clear(); saveItems(); render(); toast("Activity cleared"); };
+
+/* first run */
+function onboard() {
+  if (topic || store.get("bs.onboarded", "") === "1") return;
+  $("onb").hidden = false; $("onbCode").focus();
+  const done = () => { store.set("bs.onboarded", "1"); $("onb").hidden = true; };
+  $("onbGo").onclick = () => { const c = $("onbCode").value.trim();
+    if (!/^[\w-]{6,64}$/.test(c)) { toast("Enter the device code from your BagSense box"); return; }
+    topic = c; store.set("bagsense.topic", c); $("topic").value = c; done(); startNet(); };
+  $("onbBle").onclick = () => { done(); bleConnect(); };
+}
+
+prefs(); loadItems(); render(); startNet(); onboard();
+}
+</script>
+</body>
+</html>
