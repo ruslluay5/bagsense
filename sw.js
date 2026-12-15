@@ -1,6 +1,6 @@
 // BagSense service worker: keeps the app itself on the phone so it opens without internet.
 // Live data (ntfy.sh) is never cached.
-const CACHE = "bagsense-v3";
+const CACHE = "bagsense-v5";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -14,7 +14,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.hostname === "ntfy.sh") return;   // live data: always network
+  if (e.request.method !== "GET" || url.hostname === "ntfy.sh" || url.hostname.endsWith(".supabase.co")) return;   // live data: always network
   if (url.origin === location.origin) {
     // the app: newest from the network, cached copy when offline
     e.respondWith(fetch(e.request).then((r) => {

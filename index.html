@@ -149,6 +149,29 @@ details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
   </div>
 </div>
 
+<div class="ov" id="authOv" hidden>
+  <div class="in">
+    <img src="icon-192.png" alt="">
+    <h1>Lost bag help</h1>
+    <p>Your account keeps the locations that helpers send for your bag. Only you can see them.</p>
+    <input id="aEmail" type="email" placeholder="Email" autocomplete="email" aria-label="Email">
+    <input id="aPass" type="password" placeholder="Password (8 or more characters)" autocomplete="current-password" aria-label="Password">
+    <button class="primary" id="aIn" type="button">Sign in</button>
+    <button class="secondary" id="aUp" type="button">Create account</button>
+    <button class="secondary" id="aX" type="button">Cancel</button>
+  </div>
+</div>
+
+<div class="ov" id="helpOv" hidden>
+  <div class="in">
+    <img src="icon-192.png" alt="">
+    <h1 id="hT">Help Find</h1>
+    <p id="hP"></p>
+    <button class="primary" id="hGo" type="button"></button>
+    <button class="secondary" id="hX" type="button">Close</button>
+  </div>
+</div>
+
 <div class="app">
   <div class="mapwrap">
     <div id="map" hidden></div>
@@ -181,9 +204,19 @@ details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
       <div class="row"><span class="k">Internet</span><span class="v" id="vNet"><i class="dot"></i>Connecting…</span></div>
       <div class="row"><span class="k">Bluetooth</span><span class="v"><button class="link" id="bBle" type="button">Connect</button></span></div>
       <div class="row"><span class="k">GPS</span><span class="v" id="vGps">—</span></div>
+      <div class="row"><span class="k">Location from</span><span class="v" id="vLoc">Not known yet</span></div>
       <div class="row"><span class="k">Anti-theft</span><span class="v" id="vArm">—</span></div>
       <div class="row"><span class="k">Alerts today</span><span class="v" id="vToday">0</span></div>
     </div>
+
+    <h2>Lost bag help</h2>
+    <div class="group">
+      <div class="row"><span class="k">Account</span><span class="v"><button class="link" id="bAcct" type="button">Sign in</button></span></div>
+      <div class="row"><span class="k">This bag</span><span class="v"><button class="link" id="bReg" type="button">Set up</button></span></div>
+      <div class="row"><span class="k">Seen by helpers</span><span class="v"><button class="link" id="bRep" type="button">Check</button></span></div>
+      <div class="row"><span class="k">Someone else's bag</span><span class="v"><button class="link" id="bHelp" type="button">Help Find</button></span></div>
+    </div>
+    <p class="note">If your bag is lost, anyone with this app who passes near it can send you where it is. The location is encrypted on their phone: only your phone can read it, and you never learn who they are.</p>
 
     <div class="hdr"><h2>Activity</h2>
       <div class="seg"><button id="fAll" type="button" aria-pressed="true">All</button><button id="fHot" type="button" aria-pressed="false">Alerts</button></div>
@@ -205,6 +238,8 @@ details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
       <div class="row"><label class="k" for="nameIn">Bag name</label><input class="name" id="nameIn" maxlength="24" autocomplete="off"></div>
       <div class="row"><span class="k">Device code</span><input class="code" id="topic" spellcheck="false" autocomplete="off" placeholder="Enter code" aria-label="Device code"></div>
       <div class="row"><span class="k">Install app</span><button class="link" id="bInstall" type="button" style="color:var(--blue)">Add to Home Screen</button></div>
+      <div class="row"><span class="k">Places learned</span><span class="v" id="vPlaces">None yet</span></div>
+      <div class="row"><span class="k">Learned places</span><button class="link danger" id="bForget" type="button">Forget</button></div>
       <div class="row"><span class="k">Activity on this phone</span><button class="link danger" id="bClear" type="button">Clear</button></div>
     </div>
     <p class="note">The device code links this app to your bag over the internet. Keep it private: anyone who has it can see and control the bag. It is stored on this phone only.</p>
@@ -216,16 +251,18 @@ details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
       <details><summary>What does Lock do?</summary><p>While locked, any movement of the bag sends an alert straight away. Use it when you leave the bag somewhere, like a hotel room or a waiting area. Tap Unlock when you pick it up.</p></details>
       <details><summary>Does it work without internet?</summary><p>Yes, nearby. Tap Connect next to Bluetooth when you're within about 10 to 30 metres of the bag: all buttons and alerts work with no internet. Away from the bag, both the bag and the phone need internet. If the bag loses its connection, it stores alerts and sends them when it's back online.</p></details>
       <details><summary>What do the alert levels mean?</summary><p>Light impact: under 4 g, a normal bump. Medium: 4 to 8 g, thrown or knocked hard. Hard: 8 g and above, likely damage to fragile items. A drop is a fall followed by an impact.</p></details>
+      <details><summary>How does it find my bag indoors?</summary><p>GPS doesn't work inside buildings, so the bag also lists the Wi-Fi networks around it. Each time you're next to the bag with Bluetooth connected, or the bag has GPS, this app remembers those networks at that spot. If the bag is later in a place it has been before, the app recognises the networks and shows that place on the map. Tip: connect once in every place you often go with the bag. Learned places stay on this phone only.</p></details>
+      <details><summary>How does lost bag help work?</summary><p>Sign in under Lost bag help, connect to your bag over Bluetooth and tap Set up. If the bag is lost, anyone who has this app and passes near it can tap Help Find: their phone spots the bag over Bluetooth and sends you its location, encrypted so only your phone can read it. Helpers need no account and stay anonymous. Help Find works while the app is open; phones can't do it in the background yet.</p></details>
       <details><summary>Notifications don't arrive</summary><p>Turn on Notifications above and allow them when your phone asks. Keep the app open or installed on your home screen. For alerts while the phone is locked, also install the ntfy app and subscribe to your device code.</p></details>
     </div>
 
     <h2>About</h2>
     <div class="group">
-      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.0</span></div>
+      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.1</span></div>
       <div class="row"><span class="k">Device</span><span class="v">ESP32 · MPU6050 · NEO-7M GPS</span></div>
-      <div class="row"><span class="k">Privacy</span><span class="v">No account, no tracking</span></div>
+      <div class="row"><span class="k">Privacy</span><span class="v">No tracking</span></div>
     </div>
-    <p class="note">BagSense keeps no data on any server of its own. Alerts pass through the ntfy.sh relay and are deleted there after 12 hours. Settings and activity stay on this phone.</p>
+    <p class="note">Alerts pass through the ntfy.sh relay and are deleted there after 12 hours. Settings and activity stay on this phone. Lost bag help stores your bag's ID, your public key and encrypted sightings for 30 days; nobody but you can read the sightings, and nothing about helpers is stored.</p>
     <p class="ver">BagSense · Graduation project</p>
   </div>
 </div>
@@ -269,7 +306,7 @@ function title(t) {
 }
 function body(msg, t) {
   if (/commands|online/.test(t)) return "";
-  return msg.split("\n").map((l) => l.trim()).filter((l) => l && !/^(Time \(UTC\)|GPS time|Send one of|\/\w+ -|Events so far|Motion sensor: OK|Battery: not measured)/.test(l))
+  return msg.split("\n").map((l) => l.trim()).filter((l) => l && !/^(APs:|Time \(UTC\)|GPS time|Send one of|\/\w+ -|Events so far|Motion sensor: OK|Battery: not measured)/.test(l))
     .map((l) => l.replace(/https:\/\/maps\.google\.com\/\?q=[-\d.,]+\s*/g, "")
       .replace(/^Location: no GPS fix yet \(indoors\?\)$/, "No GPS fix")
       .replace(/^Location: \(live, (\d+) sats\)$/, "Live location ($1 satellites)")
@@ -295,11 +332,18 @@ function icon(t) { if (/IMPACT/.test(t)) return IC.hit; if (/DROP/.test(t)) retu
 function linkOf(m) { if (m.click) return m.click; const x = /https:\/\/maps\.google\.com\/\?q=[-\d.]+,[-\d.]+/.exec(m.message || ""); return x ? x[0] : ""; }
 function add(m, via) {
   if (m.event && m.event !== "message") return;
+  if (via === "ble") {                                     // replies to the owner check: handled quietly
+    if (/owner connected/.test(m.title || "")) { bleOwner = true; return; }
+    if (/Finder ready/.test(m.title || "")) return;
+    if (Date.now() < authQuiet && /^Unknown command/.test(m.message || "")) return;   // older firmware
+  }
   if (m.id) { if (seenIds.has(m.id)) return; seenIds.add(m.id); lastId = m.id; }
   const text = (m.message || "").trim(), isCmd = text.startsWith("/"), time = m.time ? m.time * 1000 : Date.now();
+  if (via === "ble" && /BagSense status/.test(m.title || "") && Date.now() < quietUntil) {   // automatic check: learn only
+    quietUntil = 0; learn({ t: m.title, text, prio: 1, link: linkOf(m), time, isCmd: false, via }); return; }
   if (!isCmd) { const key = (m.title || "") + "|" + text.split("\n")[0]; const p = recent.get(key);
     if (p && Math.abs(p - time) < 120000) return; recent.set(key, time); }
-  const it = { t: m.title || "", text, prio: m.priority || 3, link: linkOf(m), time, isCmd, via };
+  const it = { id: m.id || "", t: m.title || "", text, prio: m.priority || 3, link: linkOf(m), time, isCmd, via };
   items.push(it); items.sort((a, b) => b.time - a.time); if (items.length > 100) items.length = 100;
   if (!isCmd) { S.last = Math.max(S.last, time); if (time >= S.last) S.via = via; learn(it); }
   render(); saveItems();
@@ -335,8 +379,17 @@ function learn(i) {
   if (/Anti-theft off/.test(i.t) || /Anti-theft: off/.test(i.text)) setArm(false, i.time);
   const s = /\(live, (\d+) sats\)/.exec(i.text); if (s) setSats(+s[1], i.time);
   if (/no GPS fix/.test(i.text) && i.time >= satAt) { S.fix = false; gpsRow(); }
-  const x = /q=([-\d.]+),([-\d.]+)/.exec(i.link || "");
-  if (x && i.time >= S.locAt) { S.lat = +x[1]; S.lng = +x[2]; S.locAt = i.time; S.fix = /live/.test(i.text); place(); }
+  const x = /q=([-\d.]+),([-\d.]+)/.exec(i.link || ""), live = !!x && /live/.test(i.text);
+  if (x && i.time >= S.locAt) { S.lat = +x[1]; S.lng = +x[2]; S.locAt = i.time; S.fix = live && Date.now() - i.time < 120000; S.src = "gps"; place(); }
+  const aps = apsOf(i.text);
+  if (aps.length) {
+    if (live) remember(aps, +x[1], +x[2], 15);                          // GPS fix: teach the Wi-Fi map
+    else {
+      if (i.via === "ble" && Date.now() - i.time < 60000) phoneSpot(aps); // bag is next to the phone
+      const w = whereFromWifi(aps);                                      // indoors: look the Wi-Fi up
+      if (w && i.time >= S.locAt) { S.lat = w.lat; S.lng = w.lng; S.locAt = i.time; S.fix = false; S.src = "wifi"; place(); }
+    }
+  }
   if (/FIND/.test(i.t) && Date.now() - i.time < 15000) ring(true);
   if (/buzzer off/.test(i.t)) ring(false);
   seen();
@@ -401,25 +454,78 @@ function prefs() {
 function saveItems() { try { localStorage.setItem("bs.items", JSON.stringify(items.slice(0, 100))); } catch (e) {} }
 function loadItems() {
   try { const a = JSON.parse(localStorage.getItem("bs.items") || "[]");
-    for (const i of a) { items.push(i); recent.set(i.t + "|" + i.text.split("\n")[0], i.time); if (!i.isCmd) { S.last = Math.max(S.last, i.time); learn(i); } }
+    for (const i of a) { if (i.id) { if (seenIds.has(i.id)) continue; seenIds.add(i.id); }
+      else if (i.isCmd || items.some((o) => o.t === i.t && o.text === i.text && Math.abs(o.time - i.time) < 120000)) continue;   // old copies without id
+      items.push(i); recent.set(i.t + "|" + i.text.split("\n")[0], i.time); if (!i.isCmd) { S.last = Math.max(S.last, i.time); learn(i); } }
     items.sort((a, b) => b.time - a.time);
   } catch (e) {}
 }
 $("alarmX").onclick = () => { $("alarmBar").hidden = true; };
 
+/* ---------- Wi-Fi places: the app builds its own map ----------
+   The bag lists the Wi-Fi access points around it ("APs: mac-rssi,...") in its messages.
+   Whenever the app knows where the bag really is (the bag's own GPS fix, or this phone's
+   location while it is connected to the bag over Bluetooth), it remembers those access
+   points at that spot. Later, indoors with no GPS, the same access points tell the app
+   where the bag is. Kept on this phone only; nothing is sent anywhere. */
+let W = {}; try { W = JSON.parse(localStorage.getItem("bs.wifi") || "{}"); } catch (e) {}
+function apsOf(text) {
+  const m = /^APs: (.+)$/m.exec(text || ""); if (!m) return [];
+  return m[1].split(",").map((e) => /^([0-9a-f]{12})(-?\d+)$/.exec(e.trim())).filter(Boolean).map((x) => ({ mac: x[1], rssi: +x[2] }));
+}
+function remember(aps, lat, lng, acc) {
+  const now = Date.now();
+  for (const a of aps) W[a.mac] = { lat: +lat.toFixed(6), lng: +lng.toFixed(6), acc: Math.round(acc || 30), t: now };
+  const keys = Object.keys(W);
+  if (keys.length > 500) keys.sort((a, b) => W[a].t - W[b].t).slice(0, keys.length - 500).forEach((k) => delete W[k]);
+  store.set("bs.wifi", JSON.stringify(W)); placesRow();
+}
+function whereFromWifi(aps) {           // signal-weighted average of the known access points
+  let sw = 0, la = 0, ln = 0, n = 0;
+  for (const a of aps) { const p = W[a.mac]; if (!p) continue;
+    const w = Math.pow(10, (a.rssi + 100) / 20); sw += w; la += p.lat * w; ln += p.lng * w; n++; }
+  return n ? { lat: la / sw, lng: ln / sw, n } : null;
+}
+let lastSpot = 0;
+function phoneSpot(aps) {               // the bag is beside the phone: the phone's location is the bag's
+  if (!navigator.geolocation || Date.now() - lastSpot < 60000) return; lastSpot = Date.now();
+  navigator.geolocation.getCurrentPosition((p) => {
+    const c = p.coords; if (c.accuracy > 150) return;
+    remember(aps, c.latitude, c.longitude, c.accuracy);
+    if (!S.fix) { S.lat = c.latitude; S.lng = c.longitude; S.locAt = Date.now(); S.src = "phone"; place(); }
+  }, () => {}, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+}
+function placesRow() {
+  const spots = new Set(Object.values(W).map((p) => p.lat.toFixed(3) + "," + p.lng.toFixed(3)));
+  $("vPlaces").textContent = spots.size ? spots.size + (spots.size === 1 ? " place" : " places") : "None yet";
+}
+$("bForget").onclick = () => { if (!confirm("Forget all places learned on this phone?")) return;
+  W = {}; store.set("bs.wifi", "{}"); placesRow(); toast("Places forgotten"); };
+
 /* ---------- map ---------- */
 let map = null, mk = null;
+function srcText() {
+  if (S.fix) return "Live GPS";
+  if (S.src === "wifi") return "Wi-Fi, near a place it has been · " + ago(S.locAt);
+  if (S.src === "phone") return "With you (nearby over Bluetooth)";
+  return "Last GPS location · " + ago(S.locAt);
+}
 function place() {
   $("mapLink").href = "https://maps.google.com/?q=" + S.lat + "," + S.lng; $("mapLink").hidden = false;
-  gpsRow();
-  if (!window.L) { $("nfT").textContent = S.fix ? "Location found" : "Last known location"; $("nfS").textContent = S.lat.toFixed(5) + ", " + S.lng.toFixed(5) + " · " + ago(S.locAt); return; }
+  gpsRow(); $("vLoc").textContent = srcText();
+  if (!ensureMap(S.lat, S.lng)) { $("nfT").textContent = S.fix ? "Location found" : "Last known location"; $("nfS").textContent = srcText(); return; }
+  if (!mk) { mk = L.circleMarker([S.lat, S.lng], { radius: 10, color: "#fff", weight: 3, fillColor: "#007aff", fillOpacity: 1 }).addTo(map); map.setView([S.lat, S.lng], 17); }
+  else { mk.setLatLng([S.lat, S.lng]); map.panTo([S.lat, S.lng]); }
+  mk.bindTooltip(P.name + " · " + srcText());
+}
+function ensureMap(lat, lng) {
+  if (!window.L) return false;
   $("nofix").hidden = true; $("map").hidden = false;
   if (!map) {
-    map = L.map("map", { zoomControl: false }).setView([S.lat, S.lng], 17);
+    map = L.map("map", { zoomControl: false }).setView([lat, lng], 17);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
-    mk = L.circleMarker([S.lat, S.lng], { radius: 10, color: "#fff", weight: 3, fillColor: "#007aff", fillOpacity: 1 }).addTo(map);
-  } else { mk.setLatLng([S.lat, S.lng]); map.panTo([S.lat, S.lng]); }
-  mk.bindTooltip(S.fix ? "My Bag · now" : "My Bag · " + ago(S.locAt));
+  }
+  return true;
 }
 gpsRow();
 
@@ -452,7 +558,9 @@ function startNet() { gen++; if (ctrl) ctrl.abort(); clearTimeout(retryT); lastI
 window.addEventListener("online", startNet);
 
 /* ---------- Bluetooth ---------- */
-let dev = null, cmdC = null, bbuf = "";
+let dev = null, cmdC = null, bbuf = "", finderC = null, bleOwner = false, authQuiet = 0;
+const FINDER = "b5a50005-7a1e-4b6e-9f2c-5e3b2a1c0d01";
+const enc = (s) => new TextEncoder().encode(s), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function bleConnect() {
   if (S.ble) return;
   if (!navigator.bluetooth) { toast("Bluetooth needs Chrome on Android or a computer"); return; }
@@ -469,26 +577,41 @@ async function bleConnect() {
         try { add(Object.assign(JSON.parse(line), { time: Math.floor(Date.now() / 1000) }), "ble"); } catch (er) {} }
     });
     st.addEventListener("characteristicvaluechanged", (e) => state(new TextDecoder().decode(e.target.value)));
+    try { finderC = await svc.getCharacteristic(FINDER); } catch (e) { finderC = null; }   // missing on older firmware
     await msg.startNotifications(); await st.startNotifications();
+    // prove we are the owner: the bag only obeys a phone that knows the device code
+    bleOwner = false;
+    if (topic) { authQuiet = Date.now() + 4000; try { await cmdC.writeValue(enc("/auth " + topic)); } catch (e) {}
+      for (let k = 0; k < 25 && finderC && !bleOwner; k++) await sleep(100); }
+    if (finderC && !bleOwner) toast("Enter the device code in Settings to control the bag over Bluetooth");
     try { state(new TextDecoder().decode(await st.readValue())); } catch (e) {}
-    S.ble = true; bleRow(); toast("Connected to your bag");
+    S.ble = true; bleRow(); toast("Connected to your bag"); setTimeout(quietStatus, 1500);
   } catch (e) { S.ble = false; bleRow(); if (e && e.name !== "NotFoundError") toast("Couldn't connect. Move closer and try again."); }
 }
-function bleLost() { S.ble = false; cmdC = null; bleRow(); setTimeout(() => { if (dev && !S.ble) bleConnect(); }, 3000); }
+function bleLost() { S.ble = false; cmdC = null; finderC = null; bleOwner = false; bleRow(); setTimeout(() => { if (dev && !S.ble) bleConnect(); }, 3000); }
 function bleRow() { $("bBle").textContent = S.ble ? "Connected" : "Connect"; $("bBle").style.color = S.ble ? "var(--green)" : ""; }
 function state(txt) {
   let j; try { j = JSON.parse(txt); } catch (e) { return; } if (!("armed" in j)) return;
   S.last = Date.now(); S.via = "ble"; seen();
   setArm(!!j.armed); S.fix = !!j.fix; setSats(j.sats); ring(!!j.buzz);
-  if (j.ever && j.lat) { S.lat = j.lat; S.lng = j.lng; S.locAt = Date.now() - j.fixAgo * 1000; place(); }
+  if (j.ever && j.lat) { const at = Date.now() - j.fixAgo * 1000;
+    if (j.fix || at >= S.locAt) { S.lat = j.lat; S.lng = j.lng; S.locAt = at; S.src = "gps"; place(); } }
 }
+// while connected, quietly ask the bag what Wi-Fi it sees (for the Wi-Fi map); not shown in Activity
+let quietUntil = 0;
+async function quietStatus() {
+  if (!S.ble || !cmdC) return;
+  quietUntil = Date.now() + 8000;
+  try { await cmdC.writeValue(new TextEncoder().encode("/status")); } catch (e) {}
+}
+setInterval(quietStatus, 120000);
 
 /* ---------- commands: Bluetooth first, then internet ---------- */
 async function send(cmd, btn) {
   try { if (P.notify && "Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
   btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 1200);
   if (cmd === "/find") ring(true); if (cmd === "/stop") ring(false);
-  if (S.ble && cmdC) { try { await cmdC.writeValue(new TextEncoder().encode(cmd)); toast("Sent over Bluetooth"); return; } catch (e) {} }
+  if (S.ble && cmdC && (bleOwner || !finderC)) { try { await cmdC.writeValue(new TextEncoder().encode(cmd)); toast("Sent over Bluetooth"); return; } catch (e) {} }
   if (!topic) { toast("Enter the device code in Settings, or connect Bluetooth"); return; }
   try {
     const r = await fetch(SERVERS[srv] + "/" + encodeURIComponent(topic), { method: "POST", body: cmd });
@@ -536,6 +659,199 @@ $("bShare").onclick = async () => {
 $("bClear").onclick = () => { if (!confirm("Clear the activity list on this phone? The bag is not affected.")) return;
   items.length = 0; recent.clear(); saveItems(); render(); toast("Activity cleared"); };
 
+/* ---------- Lost bag help (Community Finder) ----------
+   Server: Supabase (tables devices + reports, see server/supabase-setup.sql).
+   The publishable key below is meant to be public: the database rules (RLS) decide what
+   each phone may do. Never put the secret / service_role key in this file.
+   Owner: signs in, connects to the bag, and stores a public key on the bag (/setkey).
+     The private key never leaves this phone.
+   Helper: no account. Reads {id, pk} from the bag over Bluetooth, encrypts its own
+     location for that key (ECDH P-256 + HKDF-SHA256 + AES-GCM) and calls submit_report(). */
+const SB_URL = "https://zchflrsftyegueppjbji.supabase.co";
+const SB_KEY = "sb_publishable_1UKEuzQPw8RawED__MrVfw__HgQK3Bx";
+let sb = null; try { sb = JSON.parse(store.get("bs.sb", "null")); } catch (e) {}
+const b64 = (u8) => btoa(String.fromCharCode(...new Uint8Array(u8)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function sbFetch(path, opt = {}, auth = true) {
+  const h = Object.assign({ apikey: SB_KEY, "Content-Type": "application/json" }, opt.headers || {});
+  if (auth) { const t = await sbToken(); if (!t) throw new Error("signin"); h.Authorization = "Bearer " + t; }
+  const r = await fetch(SB_URL + path, Object.assign({}, opt, { headers: h, cache: "no-store" }));
+  const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!r.ok) { const er = new Error((j && (j.msg || j.message || j.error_description || j.error)) || "HTTP " + r.status);
+    er.status = r.status; er.code = j && j.code; throw er; }
+  return j;
+}
+function sbSave(j) {
+  sb = j ? { at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000,
+             email: (j.user && j.user.email) || (sb && sb.email) || "" } : null;
+  store.set("bs.sb", JSON.stringify(sb)); acctRow();
+}
+async function sbToken() {
+  if (!sb) return null;
+  if (Date.now() < sb.exp - 60000) return sb.at;
+  try { sbSave(await sbFetch("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: JSON.stringify({ refresh_token: sb.rt }) }, false)); return sb.at; }
+  catch (e) { if (e.status >= 400 && e.status < 500) sbSave(null); return null; }   // offline: keep the session
+}
+
+/* encryption: only the owner's phone can read a helper's location */
+async function ownerKeys() {
+  let k = null; try { k = JSON.parse(store.get("bs.fkey", "null")); } catch (e) {}
+  if (!k) {
+    const p = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    k = { priv: await crypto.subtle.exportKey("jwk", p.privateKey), pub: b64(await crypto.subtle.exportKey("raw", p.publicKey)) };
+    store.set("bs.fkey", JSON.stringify(k));
+  }
+  return k;
+}
+async function aesKey(priv, pubRaw, usage) {
+  const pub = await crypto.subtle.importKey("raw", pubRaw, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const bits = await crypto.subtle.deriveBits({ name: "ECDH", public: pub }, priv, 256);
+  const hk = await crypto.subtle.importKey("raw", bits, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: enc("bagsense"), info: enc("bagsense-finder-v1") },
+    hk, { name: "AES-GCM", length: 256 }, false, [usage]);
+}
+async function sealFor(pkB64, obj) {      // result: base64( helper's one-time public key 65 | iv 12 | ciphertext )
+  const eph = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const key = await aesKey(eph.privateKey, unb64(pkB64), "encrypt");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc(JSON.stringify(obj))));
+  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
+  const out = new Uint8Array(raw.length + 12 + ct.length); out.set(raw); out.set(iv, raw.length); out.set(ct, raw.length + 12);
+  return b64(out);
+}
+async function openSealed(s) {
+  const k = await ownerKeys(), d = unb64(s);
+  const priv = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+  const key = await aesKey(priv, d.slice(0, 65), "decrypt");
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: d.slice(65, 77) }, key, d.slice(77))));
+}
+
+/* owner: account */
+let authThen = null;
+function acctRow() { $("bAcct").textContent = sb ? (sb.email || "Signed in") : "Sign in"; }
+function showAuth(then) { authThen = then || null; $("authOv").hidden = false; $("aEmail").focus(); }
+async function doAuth(signup) {
+  const email = $("aEmail").value.trim(), password = $("aPass").value;
+  if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8) { toast("Enter your email and a password of 8 or more characters"); return; }
+  try {
+    const j = await sbFetch(signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password",
+                            { method: "POST", body: JSON.stringify({ email, password }) }, false);
+    if (!j || !j.access_token) { toast("Check your email to confirm the account, then sign in"); return; }
+    sbSave(j); $("aPass").value = ""; $("authOv").hidden = true; toast("Signed in");
+    const t = authThen; authThen = null; if (t) t(); else loadReports(true);
+  } catch (e) { toast(signup ? "Couldn't create the account: " + e.message : "Wrong email or password"); }
+}
+$("aIn").onclick = () => doAuth(false);
+$("aUp").onclick = () => doAuth(true);
+$("aX").onclick = () => { authThen = null; $("authOv").hidden = true; };
+$("bAcct").onclick = () => {
+  if (!sb) return showAuth();
+  if (confirm("Sign out of " + (sb.email || "your account") + "?")) { sbSave(null); if (repLayer) repLayer.clearLayers(); $("bRep").textContent = "Check"; }
+};
+
+/* owner: put this bag in the network */
+function regRow() { const ok = !!store.get("bs.fid", ""); $("bReg").textContent = ok ? "Ready" : "Set up"; $("bReg").style.color = ok ? "var(--green)" : ""; }
+async function readFinder() {
+  if (!finderC) return null;
+  try { const j = JSON.parse(new TextDecoder().decode(await finderC.readValue())); return /^[0-9a-f]{16}$/.test(j.id || "") ? j : null; }
+  catch (e) { return null; }
+}
+$("bReg").onclick = async () => {
+  if (!sb) return showAuth(() => $("bReg").onclick());
+  if (!S.ble) { toast("Stand next to your bag, then tap Set up again"); bleConnect(); return; }
+  if (!finderC) { toast("Your bag needs the new firmware for this"); return; }
+  if (!bleOwner) { toast("The bag didn't accept the device code. Check it in Settings."); return; }
+  $("bReg").textContent = "Setting up…";
+  try {
+    const k = await ownerKeys();
+    let info = await readFinder();
+    if (!info) throw new Error("couldn't read the bag");
+    if (info.pk !== k.pub) {                                 // give the bag this phone's public key
+      await cmdC.writeValue(enc("/setkey " + k.pub));
+      for (let n = 0; n < 10 && (!info || info.pk !== k.pub); n++) { await sleep(600); info = await readFinder(); }
+      if (!info || info.pk !== k.pub) throw new Error("the bag didn't save the key");
+    }
+    await sbFetch("/rest/v1/devices?on_conflict=finder_id", { method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ finder_id: info.id, public_key: k.pub, name: P.name.slice(0, 40) }) });
+    store.set("bs.fid", info.id); toast("Ready. Helpers can now find your bag.");
+  } catch (e) {
+    toast(e.status === 401 || e.status === 403 || e.code === "42501" ? "This bag is registered to another account"
+        : e.message === "signin" ? "Sign in again" : "Couldn't set up: " + e.message);
+  }
+  regRow();
+};
+
+/* owner: where helpers saw the bag */
+let repLayer = null;
+async function loadReports(quiet) {
+  if (!sb) { if (!quiet) showAuth(() => loadReports()); return; }
+  try {
+    const rows = await sbFetch("/rest/v1/reports?select=id,ciphertext,created_at&order=created_at.desc&limit=30") || [];
+    const pts = [];
+    for (const r of rows) { try { const p = await openSealed(r.ciphertext);
+      if (typeof p.lat === "number" && typeof p.lng === "number") pts.push(Object.assign(p, { id: r.id, at: Date.parse(r.created_at) })); } catch (e) {} }
+    showReports(pts);
+    $("bRep").textContent = pts.length ? ago(pts[0].at) : "Not yet";
+    const last = +store.get("bs.lastRep", "0");
+    if (pts.length && pts[0].id > last) {
+      store.set("bs.lastRep", String(pts[0].id));
+      if (last && quiet) { const it = { t: "BagSense: seen by a helper", text: "Someone near your bag sent its location.", prio: 4, time: pts[0].at };
+        toast("A helper saw your bag " + ago(pts[0].at)); if (P.notify) notify(it); }
+    }
+    if (!quiet) toast(pts.length ? pts.length + (pts.length > 1 ? " sightings" : " sighting") + " on the map (orange)" : "No helper has seen your bag yet");
+  } catch (e) { if (!quiet) toast(e.message === "signin" ? "Sign in again" : "Couldn't load sightings"); }
+}
+function showReports(pts) {
+  if (repLayer) repLayer.clearLayers();
+  if (!pts.length || !ensureMap(pts[0].lat, pts[0].lng)) return;
+  if (!repLayer) repLayer = L.layerGroup().addTo(map);
+  pts.forEach((p, k) => L.circleMarker([p.lat, p.lng], { radius: k ? 6 : 9, color: "#fff", weight: 2, fillColor: "#ff9500", fillOpacity: k ? .55 : 1 })
+    .bindTooltip("Seen by a helper · " + ago(p.at) + (p.acc ? " · within " + Math.round(p.acc) + " m" : "")).addTo(repLayer));
+  if (S.lat == null || pts[0].at > S.locAt) map.setView([pts[0].lat, pts[0].lng], 16);
+}
+$("bRep").onclick = () => loadReports(false);
+setInterval(() => { if (sb && document.visibilityState === "visible") loadReports(true); }, 120000);
+
+/* helper: Help Find -> Nearby BagSense Devices -> Report Found Location */
+let hFound = null;
+function hShow(t, p, go, goText) { $("hT").textContent = t; $("hP").textContent = p; $("hGo").hidden = !go; $("hGo").textContent = goText || ""; $("hGo").onclick = go; }
+function hIntro() { hShow("Help Find", "Help someone find their lost bag. Your phone looks for BagSense bags close to you and sends the owner where you saw one. The owner never learns who you are, and only the owner can read the location.", hScan, "Look for nearby bags"); }
+$("bHelp").onclick = () => { $("helpOv").hidden = false; hIntro(); };
+$("hX").onclick = () => { $("helpOv").hidden = true; };
+async function hScan() {
+  if (!navigator.bluetooth) { toast("Help Find needs Chrome on Android"); return; }
+  let d;
+  try { d = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] }); }   // the list shows nearby BagSense bags
+  catch (e) { hShow("No bag chosen", "If the list was empty, there is no BagSense bag close to you. Bluetooth reaches about 10 to 30 metres.", hScan, "Look again"); return; }
+  hShow("Reading the bag…", "Stay close to the bag.", null);
+  try {
+    const g = await d.gatt.connect(), svc = await g.getPrimaryService(SVC);
+    const j = JSON.parse(new TextDecoder().decode(await (await svc.getCharacteristic(FINDER)).readValue()));
+    try { g.disconnect(); } catch (e) {}
+    if (!/^[0-9a-f]{16}$/.test(j.id || "") || !/^[A-Za-z0-9+/=]{80,100}$/.test(j.pk || "")) {
+      hShow("This bag isn't in the network", "Its owner hasn't turned on lost bag help, so there is nobody to send the location to.", hScan, "Look for another bag"); return; }
+    hFound = j;
+    hShow("Found a BagSense bag", "Bag " + j.id.slice(-4).toUpperCase() + " is near you. Send where it is to its owner? Your phone will ask for your location.", hSend, "Send location to owner");
+  } catch (e) { try { d.gatt.disconnect(); } catch (er) {}
+    hShow("Couldn't read the bag", "Move closer and try again. If it keeps failing, the bag may have older firmware.", hScan, "Try again"); }
+}
+function hSend() {
+  if (!navigator.geolocation) { toast("Location isn't available on this phone"); return; }
+  hShow("Getting your location…", "Allow location if your phone asks.", null);
+  navigator.geolocation.getCurrentPosition(async (p) => {
+    const c = p.coords;
+    try {
+      const ct = await sealFor(hFound.pk, { lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6), acc: Math.round(c.accuracy), t: Date.now() });
+      const ok = await sbFetch("/rest/v1/rpc/submit_report", { method: "POST", body: JSON.stringify({ p_finder_id: hFound.id, p_ciphertext: ct }) }, false);
+      if (ok === true) hShow("Thank you!", "The owner can now see where their bag is. Nothing about you was sent.", null);
+      else hShow("Not sent", "This bag isn't registered yet, or it was reported many times in the last minute. Try again later.", hSend, "Try again");
+    } catch (e) { hShow("Not sent", navigator.onLine === false ? "You're offline. Connect to the internet and try again." : "Couldn't reach the server. Try again.", hSend, "Try again"); }
+  }, () => hShow("Location needed", "Allow location for this app in your phone settings, then try again.", hSend, "Try again"),
+  { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+}
+
 /* first run */
 function onboard() {
   if (topic || store.get("bs.onboarded", "") === "1") return;
@@ -547,7 +863,7 @@ function onboard() {
   $("onbBle").onclick = () => { done(); bleConnect(); };
 }
 
-prefs(); loadItems(); render(); startNet(); onboard();
+prefs(); placesRow(); loadItems(); render(); startNet(); onboard(); acctRow(); regRow(); if (sb) loadReports(true);
 }
 </script>
 </body>
