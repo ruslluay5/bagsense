@@ -67,6 +67,9 @@ h2{font-size:13px;font-weight:400;color:var(--sub);text-transform:none;margin:22
 .row button.link,.row a.link{color:var(--blue);font-weight:500;text-decoration:none}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sep);margin-right:6px;vertical-align:1px}
 .dot.on{background:var(--green)}.dot.off{background:var(--red)}
+.bst{margin-right:10px}.bst:empty{display:none}.bst.ok{color:var(--green)}.bst.bad{color:var(--red)}
+.row.blehelp{display:block;min-height:0;padding:0 14px 12px;font-size:13px;line-height:1.35;color:var(--red);text-align:left}
+.row+.row.blehelp{border-top:0}
 
 .ev{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 14px}
 .ev+.ev{border-top:.5px solid var(--sep)}
@@ -203,7 +206,8 @@ details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
     <h2>Status</h2>
     <div class="group">
       <div class="row"><span class="k">Internet</span><span class="v" id="vNet"><i class="dot"></i>Connecting…</span></div>
-      <div class="row"><span class="k">Bluetooth</span><span class="v"><button class="link" id="bBle" type="button">Connect</button></span></div>
+      <div class="row"><span class="k">Bluetooth</span><span class="v"><span class="bst" id="vBle"></span><button class="link" id="bBle" type="button">Connect</button></span></div>
+      <div class="row blehelp" id="bleHelp" role="status" aria-live="polite" hidden></div>
       <div class="row"><span class="k">GPS</span><span class="v" id="vGps">—</span></div>
       <div class="row"><span class="k">Location from</span><span class="v" id="vLoc">Not known yet</span></div>
       <div class="row"><span class="k">Anti-theft</span><span class="v" id="vArm">—</span></div>
@@ -259,7 +263,7 @@ details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
 
     <h2>About</h2>
     <div class="group">
-      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.4</span></div>
+      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.5</span></div>
       <div class="row"><span class="k">Device</span><span class="v">ESP32 · MPU6050 · NEO-7M GPS</span></div>
       <div class="row"><span class="k">Privacy</span><span class="v">No tracking</span></div>
     </div>
@@ -560,46 +564,117 @@ window.addEventListener("online", startNet);
 
 /* ---------- Bluetooth ---------- */
 let dev = null, cmdC = null, bbuf = "", finderC = null, bleOwner = false, authQuiet = 0;
+let bleBusy = false, bleUserOff = false, bleAuto = 0, bleAutoT = null, bleFails = 0;
 const FINDER = "b5a50005-7a1e-4b6e-9f2c-5e3b2a1c0d01";
 const enc = (s) => new TextEncoder().encode(s), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function bleConnect() {
-  if (S.ble) return;
-  if (!navigator.bluetooth) { toast("Bluetooth needs Chrome on Android or a computer"); return; }
+function withTimeout(p, ms, what) {
+  let t; const late = new Promise((_, no) => { t = setTimeout(() => { const e = new Error(what + " timed out"); e.name = "TimeoutError"; no(e); }, ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(t));
+}
+// the Bluetooth row always shows the real state, and a problem stays on screen (a toast is too easy to miss)
+const BLE_TXT = { idle: "", searching: "Searching…", found: "BagSense found", connecting: "Connecting…", checking: "Checking code…",
+                  connected: "Connected", lost: "Disconnected", failed: "Connection failed" };
+function bleUI(st, note) {
+  const busy = st === "searching" || st === "found" || st === "connecting" || st === "checking";
+  $("vBle").textContent = st === "connecting" && note ? note : BLE_TXT[st];
+  $("vBle").className = "bst" + (st === "connected" ? " ok" : st === "failed" || st === "lost" ? " bad" : "");
+  $("bBle").hidden = busy;
+  $("bBle").textContent = st === "connected" ? "Disconnect" : st === "failed" ? "Retry" : "Connect";
+  const help = (st === "failed" || st === "lost") && note ? note : "";
+  $("bleHelp").textContent = help; $("bleHelp").hidden = !help;
+}
+function bleRow() { bleUI(S.ble ? "connected" : "idle"); }
+// turn a Web Bluetooth error into something the owner can act on
+function bleErr(e) {
+  const n = (e && e.name) || "", m = ((e && e.message) || "").replace(/^Connection Error:\s*/i, "").replace(/\.$/, "");
+  if (n === "NotFoundError" && /cancel/i.test(m)) return "";                    // the list was closed without choosing
+  if (n === "NotFoundError") return "That device has no BagSense service. Restart the bag (EN button), then tap Retry and pick BagSense.";
+  if (n === "SecurityError" && /gesture/i.test(m)) return "Tap Connect again (the browser needs a direct tap).";
+  if (n === "SecurityError" || n === "NotAllowedError") return "Bluetooth was blocked. Allow Bluetooth (Nearby devices) and Location for Chrome, then tap Retry.";
+  if (n === "NotSupportedError") return "This browser can't use Bluetooth. Use Chrome on Android or a computer (Bluefy on iPhone).";
+  if (n === "InvalidStateError") return "Bluetooth is busy. Wait a few seconds, then tap Retry.";
+  if (/range/i.test(m)) return "The bag is out of range. Move closer, then tap Retry.";
+  if (n === "TimeoutError" || n === "NetworkError")
+    return "The bag didn't answer (" + m + "). Keep it within 1–2 m, restart it (EN button), then tap Retry." +
+           (topic ? " The buttons above still work over the internet." : "");
+  return "Couldn't connect (" + (m || n || "unknown error") + "). Tap Retry.";
+}
+function onBleMsg(e) {
+  bbuf += new TextDecoder().decode(e.target.value); let nl;
+  while ((nl = bbuf.indexOf("\n")) >= 0) { const line = bbuf.slice(0, nl); bbuf = bbuf.slice(nl + 1);
+    try { add(Object.assign(JSON.parse(line), { time: Math.floor(Date.now() / 1000) }), "ble"); } catch (er) {} }
+}
+function onBleState(e) { state(new TextDecoder().decode(e.target.value)); }
+async function bleConnect(auto) {
+  if (S.ble || bleBusy) return;                                   // never start a second attempt on top of one in progress
+  if (!navigator.bluetooth) { bleUI("failed", "Bluetooth needs Chrome on Android or a computer (Bluefy on iPhone)."); return; }
+  bleBusy = true; bleUserOff = false; clearTimeout(bleAutoT);
   try {
-    dev = dev || await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
-    dev.removeEventListener("gattserverdisconnected", bleLost); dev.addEventListener("gattserverdisconnected", bleLost);
-    $("bBle").textContent = "Connecting…";
-    const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
+    if (!dev) {
+      try { if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability())) {
+        bleUI("failed", "Bluetooth is off on this device. Turn it on, then tap Retry."); return; } } catch (e) {}
+      bleUI("searching");
+      dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }, { namePrefix: "BagSense" }], optionalServices: [SVC] });
+      dev.removeEventListener("gattserverdisconnected", bleLost); dev.addEventListener("gattserverdisconnected", bleLost);
+      bleUI("found"); await sleep(400);
+    }
+    let server = null, last = null;
+    for (let k = 1; k <= 3 && !server; k++) {                        // phones often fail the first try (Android GATT 133)
+      bleUI("connecting", k > 1 ? "Connecting… (try " + k + " of 3)" : "");
+      try { server = await withTimeout(dev.gatt.connect(), 12000, "connection"); }
+      catch (e) { last = e; console.warn("[BLE] connect try " + k, e); try { dev.gatt.disconnect(); } catch (er) {} if (k < 3) await sleep(1500); }
+    }
+    if (!server) throw last;
+    const svc = await withTimeout(server.getPrimaryService(SVC), 10000, "service lookup");
     cmdC = await svc.getCharacteristic(CMD);
     const msg = await svc.getCharacteristic(MSG), st = await svc.getCharacteristic(STATE);
-    msg.addEventListener("characteristicvaluechanged", (e) => {
-      bbuf += new TextDecoder().decode(e.target.value); let nl;
-      while ((nl = bbuf.indexOf("\n")) >= 0) { const line = bbuf.slice(0, nl); bbuf = bbuf.slice(nl + 1);
-        try { add(Object.assign(JSON.parse(line), { time: Math.floor(Date.now() / 1000) }), "ble"); } catch (er) {} }
-    });
-    st.addEventListener("characteristicvaluechanged", (e) => state(new TextDecoder().decode(e.target.value)));
+    bbuf = "";
+    msg.removeEventListener("characteristicvaluechanged", onBleMsg); msg.addEventListener("characteristicvaluechanged", onBleMsg);
+    st.removeEventListener("characteristicvaluechanged", onBleState); st.addEventListener("characteristicvaluechanged", onBleState);
     try { finderC = await svc.getCharacteristic(FINDER); } catch (e) { finderC = null; }   // missing on older firmware
     await msg.startNotifications(); await st.startNotifications();
     // prove we are the owner: the bag only obeys a phone that knows the device code
     bleOwner = false;
-    if (topic) { authQuiet = Date.now() + 4000; try { await cmdC.writeValue(enc("/auth " + topic)); } catch (e) {}
+    if (topic) { bleUI("checking"); authQuiet = Date.now() + 4000; try { await cmdC.writeValue(enc("/auth " + topic)); } catch (e) {}
       for (let k = 0; k < 80 && finderC && !bleOwner; k++) await sleep(100); }   // the bag can be busy with Wi-Fi for a few seconds
-    if (finderC && !bleOwner) {                          // wrong or missing code: let go so the bag stays free
+    if (finderC && !bleOwner) {                                      // wrong or missing code: let go so the bag stays free
       try { dev.gatt.disconnect(); } catch (e) {}
-      S.ble = false; cmdC = null; finderC = null; bleRow();
-      toast(topic ? "The bag didn't accept the device code. Check it in Settings." : "Enter the device code in Settings first"); return; }
+      S.ble = false; cmdC = null; finderC = null;
+      bleUI("failed", topic ? "The bag didn't accept the device code. Check it in Settings, then tap Retry."
+                            : "Enter the device code in Settings first: the bag only obeys its owner.");
+      return;
+    }
     try { state(new TextDecoder().decode(await st.readValue())); } catch (e) {}
-    S.ble = true; bleRow(); toast("Connected to your bag"); setTimeout(quietStatus, 1500);
+    S.ble = true; bleAuto = 0; bleFails = 0; bleUI("connected"); toast("Connected to your bag"); setTimeout(quietStatus, 1500);
   } catch (e) {
-    S.ble = false; cmdC = null; finderC = null; bleRow();
+    console.warn("[BLE]", e);
+    S.ble = false; cmdC = null; finderC = null;
     try { if (dev && dev.gatt.connected) dev.gatt.disconnect(); } catch (er) {}   // never keep holding the bag after a failure
-    if (e && e.name !== "NotFoundError") toast("Couldn't connect (" + (e.message || e.name || "error").slice(0, 60) + "). Move closer and try again.");
-  }
+    const why = bleErr(e);
+    if (!why) { bleUI("idle"); return; }
+    if (auto && bleAuto < 3) {                                       // the link had dropped: keep trying for a little while
+      bleAuto++; bleUI("lost", "Disconnected. Reconnecting (" + bleAuto + " of 3)…");
+      bleAutoT = setTimeout(() => { if (dev && !S.ble) bleConnect(true); }, 3000 * bleAuto); return;
+    }
+    bleAuto = 0;
+    if (++bleFails >= 2) { dev = null; bleFails = 0; }               // after two failed rounds, choose the bag again
+    bleUI("failed", why);
+  } finally { bleBusy = false; }
 }
-// reconnect by itself only if the last connection worked (a failed one must not keep retrying)
-function bleLost() { const was = S.ble; S.ble = false; cmdC = null; finderC = null; bleOwner = false; bleRow();
-  if (was) setTimeout(() => { if (dev && !S.ble) bleConnect(); }, 3000); }
-function bleRow() { $("bBle").textContent = S.ble ? "Connected" : "Connect"; $("bBle").style.color = S.ble ? "var(--green)" : ""; }
+// the link dropped by itself (out of range, bag restarted): say so and get it back
+function bleLost() {
+  const was = S.ble; S.ble = false; cmdC = null; finderC = null; bleOwner = false;
+  if (!was || bleBusy) return;                                      // never connected, or an attempt in progress handles it
+  if (bleUserOff) { bleUI("idle"); return; }
+  bleAuto = 1; bleUI("lost", "Disconnected. Reconnecting (1 of 3)…");
+  bleAutoT = setTimeout(() => { if (dev && !S.ble) bleConnect(true); }, 2000);
+}
+function bleDisconnect() {
+  bleUserOff = true; clearTimeout(bleAutoT); bleAuto = 0;
+  try { if (dev && dev.gatt.connected) dev.gatt.disconnect(); } catch (e) {}
+  S.ble = false; cmdC = null; finderC = null; bleOwner = false; bleUI("idle");
+  toast("Bluetooth disconnected. The bag is free for other phones.");
+}
 function state(txt) {
   let j; try { j = JSON.parse(txt); } catch (e) { return; } if (!("armed" in j)) return;
   S.last = Date.now(); S.via = "ble"; seen();
@@ -633,7 +708,7 @@ $("bStop").onclick = () => send("/stop", $("bStop"));
 $("bStatus").onclick = () => send("/status", $("bStatus"));
 $("bLog").onclick = () => send("/log", $("bLog"));
 $("bLock").onclick = () => send(S.armed ? "/disarm" : "/arm", $("bLock"));
-$("bBle").onclick = bleConnect;
+$("bBle").onclick = () => (S.ble ? bleDisconnect() : bleConnect());
 $("fAll").onclick = () => { S.hot = false; $("fAll").setAttribute("aria-pressed", "true"); $("fHot").setAttribute("aria-pressed", "false"); render(); };
 $("fHot").onclick = () => { S.hot = true; $("fHot").setAttribute("aria-pressed", "true"); $("fAll").setAttribute("aria-pressed", "false"); render(); };
 $("topic").value = topic;
