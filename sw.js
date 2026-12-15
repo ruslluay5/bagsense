@@ -1,6 +1,6 @@
 // BagSense service worker: keeps the app itself on the phone so it opens without internet.
 // Live data (ntfy.sh) is never cached.
-const CACHE = "bagsense-v5";
+const CACHE = "bagsense-v6";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {

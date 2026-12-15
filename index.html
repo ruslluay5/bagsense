@@ -90,7 +90,7 @@ h2{font-size:13px;font-weight:400;color:var(--sub);text-transform:none;margin:22
 input.code{width:100%;font:15px ui-monospace,Menlo,Consolas,monospace;border:0;background:transparent;color:var(--ink);text-align:right;padding:4px 0;min-height:36px}
 .note{color:var(--sub);font-size:13px;margin:8px 4px 0}
 
-.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:420px;margin:0 auto;background:light-dark(#1c1c1e,#3a3a3c);color:#fff;border-radius:12px;padding:12px 16px;text-align:center;font-size:15px;opacity:0;transform:translateY(12px);transition:.2s;pointer-events:none;z-index:1000}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:420px;margin:0 auto;background:light-dark(#1c1c1e,#3a3a3c);color:#fff;border-radius:12px;padding:12px 16px;text-align:center;font-size:15px;opacity:0;transform:translateY(12px);transition:.2s;pointer-events:none;z-index:3000}
 .toast.show{opacity:1;transform:none}
 .banner{background:var(--red);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-weight:600;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .banner button{background:#fff3;color:#fff;border-radius:8px;padding:6px 12px;font-weight:600;min-height:36px}
@@ -258,7 +258,7 @@ details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
 
     <h2>About</h2>
     <div class="group">
-      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.1</span></div>
+      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.2</span></div>
       <div class="row"><span class="k">Device</span><span class="v">ESP32 · MPU6050 · NEO-7M GPS</span></div>
       <div class="row"><span class="k">Privacy</span><span class="v">No tracking</span></div>
     </div>
@@ -733,14 +733,19 @@ function acctRow() { $("bAcct").textContent = sb ? (sb.email || "Signed in") : "
 function showAuth(then) { authThen = then || null; $("authOv").hidden = false; $("aEmail").focus(); }
 async function doAuth(signup) {
   const email = $("aEmail").value.trim(), password = $("aPass").value;
-  if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8) { toast("Enter your email and a password of 8 or more characters"); return; }
+  if (!/^\S+@\S+\.\S+$/.test(email)) { toast("Check the email address"); return; }
+  if (password.length < 8) { toast("The password needs 8 or more characters"); return; }
+  const btn = $(signup ? "aUp" : "aIn"), was = btn.textContent; btn.disabled = true; btn.textContent = "Please wait…";
   try {
     const j = await sbFetch(signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password",
                             { method: "POST", body: JSON.stringify({ email, password }) }, false);
     if (!j || !j.access_token) { toast("Check your email to confirm the account, then sign in"); return; }
     sbSave(j); $("aPass").value = ""; $("authOv").hidden = true; toast("Signed in");
     const t = authThen; authThen = null; if (t) t(); else loadReports(true);
-  } catch (e) { toast(signup ? "Couldn't create the account: " + e.message : "Wrong email or password"); }
+  } catch (e) {
+    toast(signup ? (/already/i.test(e.message) ? "This email already has an account: tap Sign in" : "Couldn't create the account: " + e.message)
+                 : (/confirm/i.test(e.message) ? "Confirm your email first" : navigator.onLine === false ? "You're offline" : "Wrong email or password"));
+  } finally { btn.disabled = false; btn.textContent = was; }
 }
 $("aIn").onclick = () => doAuth(false);
 $("aUp").onclick = () => doAuth(true);
