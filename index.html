@@ -259,7 +259,7 @@ details p{margin:0;padding:0 14px 14px;color:var(--sub);font-size:14px}
 
     <h2>About</h2>
     <div class="group">
-      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.3</span></div>
+      <div class="row"><span class="k">Version</span><span class="v" id="vVer">1.4</span></div>
       <div class="row"><span class="k">Device</span><span class="v">ESP32 · MPU6050 · NEO-7M GPS</span></div>
       <div class="row"><span class="k">Privacy</span><span class="v">No tracking</span></div>
     </div>
@@ -567,7 +567,7 @@ async function bleConnect() {
   if (!navigator.bluetooth) { toast("Bluetooth needs Chrome on Android or a computer"); return; }
   try {
     dev = dev || await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
-    dev.addEventListener("gattserverdisconnected", bleLost);
+    dev.removeEventListener("gattserverdisconnected", bleLost); dev.addEventListener("gattserverdisconnected", bleLost);
     $("bBle").textContent = "Connecting…";
     const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
     cmdC = await svc.getCharacteristic(CMD);
@@ -583,13 +583,22 @@ async function bleConnect() {
     // prove we are the owner: the bag only obeys a phone that knows the device code
     bleOwner = false;
     if (topic) { authQuiet = Date.now() + 4000; try { await cmdC.writeValue(enc("/auth " + topic)); } catch (e) {}
-      for (let k = 0; k < 25 && finderC && !bleOwner; k++) await sleep(100); }
-    if (finderC && !bleOwner) toast("Enter the device code in Settings to control the bag over Bluetooth");
+      for (let k = 0; k < 80 && finderC && !bleOwner; k++) await sleep(100); }   // the bag can be busy with Wi-Fi for a few seconds
+    if (finderC && !bleOwner) {                          // wrong or missing code: let go so the bag stays free
+      try { dev.gatt.disconnect(); } catch (e) {}
+      S.ble = false; cmdC = null; finderC = null; bleRow();
+      toast(topic ? "The bag didn't accept the device code. Check it in Settings." : "Enter the device code in Settings first"); return; }
     try { state(new TextDecoder().decode(await st.readValue())); } catch (e) {}
     S.ble = true; bleRow(); toast("Connected to your bag"); setTimeout(quietStatus, 1500);
-  } catch (e) { S.ble = false; bleRow(); if (e && e.name !== "NotFoundError") toast("Couldn't connect. Move closer and try again."); }
+  } catch (e) {
+    S.ble = false; cmdC = null; finderC = null; bleRow();
+    try { if (dev && dev.gatt.connected) dev.gatt.disconnect(); } catch (er) {}   // never keep holding the bag after a failure
+    if (e && e.name !== "NotFoundError") toast("Couldn't connect (" + (e.message || e.name || "error").slice(0, 60) + "). Move closer and try again.");
+  }
 }
-function bleLost() { S.ble = false; cmdC = null; finderC = null; bleOwner = false; bleRow(); setTimeout(() => { if (dev && !S.ble) bleConnect(); }, 3000); }
+// reconnect by itself only if the last connection worked (a failed one must not keep retrying)
+function bleLost() { const was = S.ble; S.ble = false; cmdC = null; finderC = null; bleOwner = false; bleRow();
+  if (was) setTimeout(() => { if (dev && !S.ble) bleConnect(); }, 3000); }
 function bleRow() { $("bBle").textContent = S.ble ? "Connected" : "Connect"; $("bBle").style.color = S.ble ? "var(--green)" : ""; }
 function state(txt) {
   let j; try { j = JSON.parse(txt); } catch (e) { return; } if (!("armed" in j)) return;
