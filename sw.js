@@ -1,6 +1,6 @@
 // BagSense service worker: keeps the app itself on the phone so it opens without internet.
 // Live data (ntfy.sh) is never cached.
-const CACHE = "bagsense-v6";
+const CACHE = "bagsense-v7";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -17,7 +17,8 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.hostname === "ntfy.sh" || url.hostname.endsWith(".supabase.co")) return;   // live data: always network
   if (url.origin === location.origin) {
     // the app: newest from the network, cached copy when offline
-    e.respondWith(fetch(e.request).then((r) => {
+    // "no-cache" = always ask the server for the newest copy (GitHub Pages would otherwise keep an old one for 10 min)
+    e.respondWith(fetch(e.request, { cache: "no-cache" }).then((r) => {
       const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r;
     }).catch(() => caches.match(e.request).then((r) => r || caches.match("./index.html"))));
   } else {
